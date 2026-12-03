@@ -1,5 +1,4 @@
 import { createEngine } from "countdown-engine"
-import { Spring } from "countdown-utils"
 
 const { renderer, input, math, run, finish, } = createEngine()
 const { ctx, canvas } = renderer
@@ -24,6 +23,15 @@ finalBackground.src = new URL("./svg/gobelinchut.svg", import.meta.url).href
 const backgrounds = [secondBackground, thirdBackground]
 let backgroundShakeTime = 0
 let backgroundCycleTime = 0
+const blankIntroDuration = 1
+const wiggleIntroDuration = 3
+const sceneSlideDuration = 1
+const wiggleIntroStart = blankIntroDuration
+const sceneSlideStart = wiggleIntroStart + wiggleIntroDuration
+const introDuration = sceneSlideStart + sceneSlideDuration
+const backgroundStartOffset = 1.5
+const wiggleStartOffset = 0.7
+let introTime = 0
 
 run(update)
 
@@ -31,17 +39,15 @@ let showOverlay = true
 let showThirdOverlay = true
 let showFourthOverlay = true
 
-const spring = new Spring({
-	position: -canvas.width,
-	frequency: 0.50,
-	halfLife: 0.3
-})
-
 const overlayAnimationDuration = 2
 let overlayAnimationTime = 0
 
 const secondOverlayAnimationDuration = 2
 let secondOverlayAnimationTime = 0
+const endingWaitDuration = 2
+let endingWaitTime = 0
+const sceneExitDuration = 1.2
+let sceneExitTime = 0
 
 const thirdOverlayAnimationDuration = 1.5
 let thirdOverlayAnimationTime = 0
@@ -52,25 +58,82 @@ let fourthOverlayAnimationTime = 0
 let fourthOverlayDelayTime = 0
 
 function update(dt) {
-
 	ctx.clearRect(0, 0, canvas.width, canvas.height)
 
+	introTime = Math.min(introTime + dt, introDuration)
 	backgroundShakeTime += dt
 	backgroundCycleTime += dt
 
 	const shakeAmount = 2
 	const shakeX = Math.sin(backgroundShakeTime * 28) * shakeAmount
 	const shakeY = Math.sin(backgroundShakeTime * 23) * shakeAmount
+	const activeBackground = backgrounds[Math.floor(backgroundCycleTime) % backgrounds.length]
+	const introComplete = introTime >= introDuration
+
+	if (introTime < sceneSlideStart) {
+		ctx.fillStyle = "white"
+		ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+		if (
+			introTime >= wiggleIntroStart &&
+			activeBackground.complete &&
+			activeBackground.naturalWidth > 0
+		) {
+			if (background.complete && background.naturalWidth > 0) {
+				ctx.drawImage(
+					background,
+					canvas.width * backgroundStartOffset + shakeX - shakeAmount,
+					shakeY - shakeAmount,
+					canvas.width + shakeAmount * 2,
+					canvas.height + shakeAmount * 2
+				)
+			}
+			ctx.drawImage(
+				activeBackground,
+				canvas.width * wiggleStartOffset + shakeX - shakeAmount,
+				shakeY - shakeAmount,
+				canvas.width + shakeAmount * 2,
+				canvas.height + shakeAmount * 2
+			)
+		}
+		return
+	}
+
+	const slideProgress = Math.max(0, Math.min(
+		(introTime - sceneSlideStart) / sceneSlideDuration,
+		1
+	))
+	const slideOffset = Math.pow(1 - slideProgress, 3)
+	const backgroundOffsetX = canvas.width * backgroundStartOffset * slideOffset
+	const wiggleOffsetX = backgroundOffsetX
 	const finalSceneActive = !showOverlay && !showThirdOverlay && !showFourthOverlay
 
 	if (finalSceneActive) {
+		if (secondOverlayAnimationTime < secondOverlayAnimationDuration) {
+			secondOverlayAnimationTime = Math.min(
+				secondOverlayAnimationTime + dt,
+				secondOverlayAnimationDuration
+			)
+		} else if (endingWaitTime < endingWaitDuration) {
+			endingWaitTime = Math.min(endingWaitTime + dt, endingWaitDuration)
+		} else {
+			sceneExitTime = Math.min(sceneExitTime + dt, sceneExitDuration)
+		}
+	}
+
+	const sceneExitProgress = sceneExitTime / sceneExitDuration
+	const sceneOffsetX = -canvas.width * sceneExitProgress * sceneExitProgress
+	ctx.save()
+	ctx.translate(sceneOffsetX, 0)
+
+	if (finalSceneActive) {
 		if (finalBackground.complete && finalBackground.naturalWidth > 0) {
-			ctx.drawImage(finalBackground, 0, 0, canvas.width, canvas.height)
+			ctx.drawImage(finalBackground, backgroundOffsetX, 0, canvas.width, canvas.height)
 		}
 	} else if (background.complete && background.naturalWidth > 0) {
 		ctx.drawImage(
 			background,
-			shakeX - shakeAmount,
+			backgroundOffsetX + shakeX - shakeAmount,
 			shakeY - shakeAmount,
 			canvas.width + shakeAmount * 2,
 			canvas.height + shakeAmount * 2
@@ -78,11 +141,10 @@ function update(dt) {
 	}
 
 	if (!finalSceneActive) {
-		const activeBackground = backgrounds[Math.floor(backgroundCycleTime) % backgrounds.length]
 		if (activeBackground.complete && activeBackground.naturalWidth > 0) {
 			ctx.drawImage(
 				activeBackground,
-				shakeX - shakeAmount,
+				wiggleOffsetX + shakeX - shakeAmount,
 				shakeY - shakeAmount,
 				canvas.width + shakeAmount * 2,
 				canvas.height + shakeAmount * 2
@@ -90,7 +152,7 @@ function update(dt) {
 		}
 	}
 
-	if (input.hasStarted()) {
+	if (introComplete && input.hasStarted()) {
 		overlayAnimationTime = Math.min(overlayAnimationTime + dt, overlayAnimationDuration)
 		const progress = overlayAnimationTime / overlayAnimationDuration
 		const c1 = 1.2
@@ -124,7 +186,7 @@ function update(dt) {
 
 	}
 
-	if (input.hasStarted() && overlayAnimationTime >= overlayAnimationDuration) {
+	if (introComplete && overlayAnimationTime >= overlayAnimationDuration) {
 		thirdOverlayAnimationTime = Math.min(thirdOverlayAnimationTime + dt, thirdOverlayAnimationDuration)
 		const progress = thirdOverlayAnimationTime / thirdOverlayAnimationDuration
 		const c1 = 1.1
@@ -156,7 +218,7 @@ function update(dt) {
 		}
 	}
 
-	if (input.hasStarted() && thirdOverlayAnimationTime >= thirdOverlayAnimationDuration) {
+	if (introComplete && thirdOverlayAnimationTime >= thirdOverlayAnimationDuration) {
 		fourthOverlayAnimationTime = Math.min(fourthOverlayAnimationTime + dt, fourthOverlayAnimationDuration)
 		const progress = fourthOverlayAnimationTime / fourthOverlayAnimationDuration
 		const c1 = 1.3
@@ -190,10 +252,6 @@ function update(dt) {
 	}
 
 	if (finalSceneActive) {
-		secondOverlayAnimationTime = Math.min(
-			secondOverlayAnimationTime + dt,
-			secondOverlayAnimationDuration
-		)
 		const progress = secondOverlayAnimationTime / secondOverlayAnimationDuration
 		const c1 = 1.2
 		const c3 = c1 + 1
@@ -210,6 +268,10 @@ function update(dt) {
 		}
 	}
 
+	ctx.restore()
+	if (sceneExitTime >= sceneExitDuration) {
+		finish()
+	}
 
 	//ctx.strokeStyle = "red"
 	//ctx.lineWidth = 30
