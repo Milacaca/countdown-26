@@ -5,7 +5,7 @@ const { renderer, input, math, run, finish } = createEngine()
 const { ctx, canvas } = renderer
 // run(update)
 const background = new Image()
-background.src = new URL("./svg/ecrancinema3.svg", import.meta.url).href
+background.src = new URL("./svg/ecrancinema.svg", import.meta.url).href
 const overlay = new Image()
 overlay.src = new URL("./svg/siegecinema.svg", import.meta.url).href
 
