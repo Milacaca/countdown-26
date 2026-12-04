@@ -136,6 +136,7 @@ function update(dt) {
     ctx.fillStyle = "white"
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.restore()
+    finish()
   }
 
 }
@@ -144,4 +145,5 @@ function drawZoomed(image, scale) {
   const width = canvas.width * scale;
   const height = canvas.height * scale;
   ctx.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+
 }

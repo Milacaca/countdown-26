@@ -31,6 +31,11 @@ const cageRestY = 0
 const cageRevealDuration = 1
 let cageRevealTime = 0
 let cageRevealed = false
+const endingWaitDuration = 2
+const goblinExitDuration = 1.5
+const goblinExitStagger = 0.35
+let endingStarted = false
+let endingTime = 0
 const cageY = new Spring({
   position: cageStartY,
   frequency: 2,
@@ -41,6 +46,7 @@ let cageTargetY = cagePeekY
 let downMousePosY = 0
 let downCageY = 0
 let cageDragging = false
+let cagePulledDown = false
 
 run(update)
 
@@ -56,7 +62,16 @@ function update(dt) {
   for (let i = 0; i < arrivalIndex; i++) {
     const image = arrivals[i].image
     if (image.complete && image.naturalWidth > 0) {
-      ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+      let exitOffset = 0
+      if (endingStarted) {
+        const exitDelay = (arrivals.length - 1 - i) * goblinExitStagger
+        const progress = Math.max(0, Math.min(
+          (endingTime - endingWaitDuration - exitDelay) / goblinExitDuration,
+          1
+        ))
+        exitOffset = canvas.width * (1 - Math.pow(1 - progress, 3))
+      }
+      ctx.drawImage(image, exitOffset, 0, canvas.width, canvas.height)
     }
   }
 
@@ -74,23 +89,51 @@ function update(dt) {
           cageRevealed = true
         }
       } else {
-        if (input.isDown()) {
-          downMousePosY = input.getY()
-          downCageY = cageY.position
-          cageDragging = true
-        }
+        if (endingStarted) {
+          endingTime += dt
+          const goblinsHaveLeft =
+            endingTime >= endingWaitDuration +
+            (arrivals.length - 1) * goblinExitStagger +
+            goblinExitDuration
 
-        if (cageDragging && input.isPressed()) {
-          cageTargetY = input.getY() - downMousePosY + downCageY
-        }
+          cageTargetY = goblinsHaveLeft ? cageStartY : cageRestY
+        } else {
+          if (input.isDown()) {
+            downMousePosY = input.getY()
+            downCageY = cageY.position
+            cagePulledDown = false
+            cageDragging = true
+          }
 
-        if (input.isUp()) {
-          cageDragging = false
-          cageTargetY = cageRestY
+          if (cageDragging && input.isPressed()) {
+            const dragOffset = input.getY() - downMousePosY
+            cageTargetY = dragOffset + downCageY
+            if (dragOffset > 40) cagePulledDown = true
+          }
+
+          if (input.isUp()) {
+            if (cageDragging && cagePulledDown) {
+              endingStarted = true
+              endingTime = 0
+            }
+            cageDragging = false
+            cageTargetY = cageRestY
+          }
         }
 
         cageY.target = cageTargetY
         cageY.step(dt)
+
+        const goblinsHaveLeft =
+          endingTime >= endingWaitDuration +
+          (arrivals.length - 1) * goblinExitStagger +
+          goblinExitDuration
+        const cageHasLeft =
+          Math.abs(cageY.position - cageStartY) < 1 &&
+          Math.abs(cageY.velocity) < 1
+        if (endingStarted && goblinsHaveLeft && cageHasLeft) {
+          finish()
+        }
       }
 
       ctx.drawImage(overlay, 0, cageY.position, canvas.width, canvas.height)
@@ -115,5 +158,6 @@ function update(dt) {
   if (arrivalTime >= arrivalDuration) {
     arrivalIndex++
     arrivalTime = 0
+
   }
 }

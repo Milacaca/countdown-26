@@ -140,6 +140,7 @@ function update(dt) {
       metroExitSpring.position = metroExitSpring.target
       metroExitSpring.velocity = 0
       metroExitComplete = true
+      finish()
     }
   }
 
