@@ -64,12 +64,6 @@ run(update)
 function update(dt) {
   ctx.clearRect(0, 0, canvas.width, canvas.height)
 
-  if (!input.hasStarted()) {
-    ctx.fillStyle = "white"
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-    return
-  }
-
   for (let i = 0; i < arrivalIndex; i++) {
     const image = arrivals[i].image
     if (image.complete && image.naturalWidth > 0) {

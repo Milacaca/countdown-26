@@ -36,20 +36,33 @@ window.addEventListener("click", () => {
   }
 })
 let introStarted = false
-window.addEventListener("click", () => {
+// The sketch starts by itself when the sequence activates it (no click needed).
+// A click is only a fallback to start the sound if the browser blocked autoplay.
+function startIntro() {
   if (introStarted) return
   introStarted = true
-  cinemaGoofySound.play().catch((error) => {
-    console.error("Failed to play cinema goofy sound", error)
-  })
+  cinemaGoofySound.play().catch(() => {})
+}
+window.addEventListener("click", () => {
+  startIntro()
+  if (cinemaGoofySound.paused && !fadeToWhite) cinemaGoofySound.play().catch(() => {})
 })
 
-const initialCharacterY = canvas.height - 8000;
-const targetY = initialCharacterY + 7700;
-const targetTolerance = 800;
-const whiteFadeDelay = 2;
-const whiteFadeDuration = 1.5;
-let currentTarget = initialCharacterY;
+// The goblin is a very tall drawing (1920 x 4854), head at the top, body hanging below the head.
+// Everything is proportional to the canvas, so it behaves the same on any screen size.
+// pull = 0: he starts high, only his lower body hangs into the top of the screen
+// pull = 1: he has been brought all the way down, his head is back behind the seats
+const drawingScale = () => canvas.width / 1920;
+const characterImageHeight = () => 4854.39 * drawingScale();
+const headTopInImage = () => 270 * drawingScale();            // blank space above the head in the drawing
+const startCharacterY = () => canvas.height * 0.8 - characterImageHeight();   // bottom of the drawing well behind the seats, so his legs reach the ground
+const endCharacterY = () => canvas.height * 0.65 - headTopInImage();          // head hidden behind the seats
+const characterYFromPull = (pull) => startCharacterY() + (endCharacterY() - startCharacterY()) * pull;
+const dragGain = 3;             // he moves 3x the mouse distance
+const exitDelay = 0.6;          // seconds to wait once he is out of the screen
+const whiteFadeDelay = exitDelay;
+const whiteFadeDuration = 1;
+let currentTarget = 0;          // pull value the mouse asks for
 let downMousePosY = 0;
 let downPosY = 0;
 const initialZoomScale = 10;
@@ -67,7 +80,7 @@ let explosionShakeTime = 0;
 let fadeToWhite = false;
 let whiteFadeTime = 0;
 
-let posY = new Spring({
+let posY = new Spring({  // spring on the pull value
   position: currentTarget,
   frequency: 2.5,
   damping: 0.5,
@@ -76,6 +89,7 @@ let posY = new Spring({
 
 
 function update(dt) {
+  startIntro()
   if (introStarted) {
     introTime = Math.min(introTime + dt, introDuration);
   }
@@ -111,10 +125,13 @@ function update(dt) {
       }
 
       if (input.isPressed()) {
-        currentTarget = input.getY() - downMousePosY + downPosY
+        // dragging down brings him down
+        currentTarget = (input.getY() - downMousePosY) * dragGain / (endCharacterY() - startCharacterY()) + downPosY
       }
+      currentTarget = Math.max(0, Math.min(currentTarget, 1.1))
 
-      if (input.isUp() && Math.abs(currentTarget - targetY) < targetTolerance) {
+      // once he is all the way down (out of sight behind the seats), wait a moment and go to the next sketch
+      if (posY.position >= 1) {
         fadeToWhite = true
       }
     }
@@ -150,8 +167,8 @@ function update(dt) {
       1
     ));
     const characterY = introTime < introDuration
-      ? canvas.height + (currentTarget - canvas.height) * (1 - Math.pow(1 - entryProgress, 3))
-      : posY.position;
+      ? canvas.height + (startCharacterY() - canvas.height) * (1 - Math.pow(1 - entryProgress, 3))
+      : characterYFromPull(posY.position);
     ctx.drawImage(personnage, 0, characterY, canvas.width, personnage.naturalHeight * (canvas.width / personnage.naturalWidth))
   }
 
@@ -170,6 +187,7 @@ function update(dt) {
     ctx.fillStyle = "white"
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.restore()
+    // only hand over to the next sketch once the white fade is complete
     if (fadeProgress >= 1) finish()
   }
 

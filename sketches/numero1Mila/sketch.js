@@ -40,14 +40,23 @@ let animationStarted = false
 let introTime = 0
 let monsieurCacaStopped = false
 
-window.addEventListener("click", () => {
-	if (animationStarted) return
-	animationStarted = true
+// The sketch starts by itself when the sequence activates it (no click needed).
+// A click is only a fallback to start the sound if the browser blocked autoplay.
+function startMonsieurCacaSound() {
 	monsieurCacaSound.playbackRate = 0.6
 	monsieurCacaSound.volume = 0.2
-	monsieurCacaSound.play().catch((error) => {
-		console.error("Failed to play monsieur caca sound", error)
-	})
+	monsieurCacaSound.play().catch(() => {})
+}
+
+function startAnimation() {
+	if (animationStarted) return
+	animationStarted = true
+	startMonsieurCacaSound()
+}
+
+window.addEventListener("click", () => {
+	startAnimation()
+	if (monsieurCacaSound.paused && !monsieurCacaStopped) startMonsieurCacaSound()
 })
 
 function playPopSound() {
@@ -56,6 +65,22 @@ function playPopSound() {
 	popSound.play().catch((error) => {
 		console.error("Failed to play pop sound", error)
 	})
+}
+
+// Click zones are the speech bubbles' bounding boxes as proportions of the canvas
+// [left, top, right, bottom], so they follow the artwork whatever the window size.
+const BUBBLE_1 = [0.034, 0.132, 0.303, 0.499]
+const BUBBLE_2 = [0.659, 0.426, 0.929, 0.74]
+const BUBBLE_3 = [0.046, 0.37, 0.472, 0.923]
+
+function isPointInBox([left, top, right, bottom], pointX, pointY) {
+	const x = pointX / canvas.width
+	const y = pointY / canvas.height
+	return x >= left && x <= right && y >= top && y <= bottom
+}
+
+function isInsideBox(box) {
+	return isPointInBox(box, input.getX(), input.getY())
 }
 
 run(update)
@@ -91,16 +116,13 @@ window.addEventListener("mousedown", (event) => {
 		(
 			(showOverlay &&
 				overlayAnimationTime >= overlayAnimationDuration &&
-				x >= 200 && x <= 600 &&
-				y >= 300 && y <= 700) ||
+				isPointInBox(BUBBLE_1, x, y)) ||
 			(showThirdOverlay &&
 				thirdOverlayAnimationTime >= thirdOverlayAnimationDuration &&
-				x >= 2300 && x <= 2700 &&
-				y >= 700 && y <= 1100) ||
+				isPointInBox(BUBBLE_2, x, y)) ||
 			(showFourthOverlay &&
 				fourthOverlayAnimationTime >= fourthOverlayAnimationDuration &&
-				x >= 200 && x <= 800 &&
-				y >= 900 && y <= 1300)
+				isPointInBox(BUBBLE_3, x, y))
 		)
 
 	if (overlayCanPop) playPopSound()
@@ -108,6 +130,8 @@ window.addEventListener("mousedown", (event) => {
 
 function update(dt) {
 	ctx.clearRect(0, 0, canvas.width, canvas.height)
+
+	startAnimation()
 
 	if (animationStarted) {
 		introTime = Math.min(introTime + dt, introDuration)
@@ -229,10 +253,7 @@ function update(dt) {
 		const y = (canvas.height - height) / 2
 
 		const insideClickArea =
-			input.getX() >= 200 &&
-			input.getX() <= 600 &&
-			input.getY() >= 300 &&
-			input.getY() <= 700
+			isInsideBox(BUBBLE_1)
 
 		if (
 			showOverlay &&
@@ -263,10 +284,7 @@ function update(dt) {
 		const y = (canvas.height - height) / 2
 
 		const insideClickArea =
-			input.getX() >= 2300 &&
-			input.getX() <= 2700 &&
-			input.getY() >= 700 &&
-			input.getY() <= 1100
+			isInsideBox(BUBBLE_2)
 
 		if (
 			showThirdOverlay &&
@@ -295,10 +313,7 @@ function update(dt) {
 		const y = (canvas.height - height) / 2
 
 		const insideClickArea =
-			input.getX() >= 200 &&
-			input.getX() <= 800 &&
-			input.getY() >= 900 &&
-			input.getY() <= 1300
+			isInsideBox(BUBBLE_3)
 
 		if (
 			showFourthOverlay &&

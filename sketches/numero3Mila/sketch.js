@@ -35,39 +35,44 @@ metroAmbianceSound.preload = "auto"
 metroAmbianceSound.loop = true
 let metroPartStarted = false
 let animationStarted = false
-window.addEventListener("click", () => {
+// The sketch starts by itself when the sequence activates it (no click needed).
+// A click is only a fallback to start the sound if the browser blocked autoplay.
+function startAnimation() {
   if (animationStarted) return
   animationStarted = true
-  metroStopSound.play().catch((error) => {
-    console.error("Failed to play metro stop sound", error)
-  })
-  metroAmbianceSound.play().catch((error) => {
-    console.error("Failed to play metro ambiance sound", error)
-  })
+  metroStopSound.play().catch(() => {})
+  metroAmbianceSound.play().catch(() => {})
+}
+window.addEventListener("click", () => {
+  startAnimation()
+  if (!showSecondOverlay && metroAmbianceSound.paused) metroAmbianceSound.play().catch(() => {})
 })
 
 const DESIGN_WIDTH = 1920
 const DESIGN_HEIGHT = 1080
 const SCENE_ZOOM = 0.95
 const METRO_STOP_POSITION = 2.99
-const ENDING_WAIT_DURATION = 3
+const ENDING_WAIT_DURATION = 1
 let endingWaitTime = 0
 let entranceComplete = false
 let metroExitStarted = false
 let metroExitComplete = false
 let metroEntranceSpring
 const doorSpring = new Spring({
-  frequency: 0.5,
-  halfLife: 0.3
+  frequency: 1,
+  halfLife: 0.15
 })
 const metroExitSpring = new Spring({
-  frequency: 0.25,
-  halfLife: 0.35
+  frequency: 0.6,
+  halfLife: 0.2
 })
 
 let showSecondOverlay = false
-const targetX = DESIGN_WIDTH * 0.7
-const targetTolerance = 800
+// The legs are "aligned" (straight, each hip right above its shoe) when the knee point reaches
+// the foot x. The trigger fires on release within this distance (in design pixels).
+const LEFT_FOOT_X = DESIGN_WIDTH * 0.46
+const RIGHT_FOOT_X = DESIGN_WIDTH * 0.54
+const ALIGN_TOLERANCE = DESIGN_WIDTH * 0.03
 
 
 let currentTarget = DESIGN_WIDTH / 4.5;
@@ -83,6 +88,8 @@ let posX = new Spring({
 
 
 function update(dt) {
+  startAnimation()
+
   const sceneScale = Math.max(canvas.width / DESIGN_WIDTH, canvas.height / DESIGN_HEIGHT) * SCENE_ZOOM
   const sceneOffsetX = (canvas.width - DESIGN_WIDTH * sceneScale) / 2
   const sceneOffsetY = (canvas.height - DESIGN_HEIGHT * sceneScale) / 2
@@ -111,8 +118,8 @@ function update(dt) {
         metroEntranceSpring = new Spring({
           position: startX,
           target: stopX,
-          frequency: 0.5,
-          halfLife: 0.3
+          frequency: 1,
+          halfLife: 0.15
         })
       }
       metroEntranceSpring.target = stopX
@@ -203,8 +210,8 @@ function update(dt) {
     return
   }
 
-  if (!showSecondOverlay) {
-    if (input.isDown()) {
+  {
+    if (!showSecondOverlay && input.isDown()) {
       downMousePosX = pointerX
       downPosX = posX.position
       interactionSound.pause()
@@ -215,7 +222,7 @@ function update(dt) {
       })
     }
 
-    if (input.isPressed()) {
+    if (!showSecondOverlay && input.isPressed()) {
       currentTarget = pointerX - downMousePosX + downPosX
     }
 
@@ -224,8 +231,8 @@ function update(dt) {
     posX.step(dt)
   }
 
-  const leftX = DESIGN_WIDTH * 0.46
-  const rightX = DESIGN_WIDTH * 0.54
+  const leftX = LEFT_FOOT_X
+  const rightX = RIGHT_FOOT_X
   const topY = DESIGN_HEIGHT / 2.6
   const bottomY = topY + 325
 
@@ -272,8 +279,9 @@ function update(dt) {
   //   console.log("showSecondOverlay", showSecondOverlay)
   // }
 
-  if (!showSecondOverlay && input.isUp() && Math.abs(currentTarget - targetX) < targetTolerance) {
+  if (!showSecondOverlay && input.isUp() && Math.abs(currentTarget - LEFT_FOOT_X) < ALIGN_TOLERANCE) {
     showSecondOverlay = true
+    currentTarget = LEFT_FOOT_X  // the legs settle straight onto the shoes
     metroPartStarted = true
     metroAmbianceSound.pause()
     metroAmbianceSound.currentTime = 0
