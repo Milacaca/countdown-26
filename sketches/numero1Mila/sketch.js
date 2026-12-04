@@ -1,6 +1,6 @@
 import { createEngine } from "countdown-engine"
 
-const { renderer, input, math, run, finish, } = createEngine()
+const { renderer, input, math, run, finish, pixelRatio } = createEngine()
 const { ctx, canvas } = renderer
 
 const background = new Image()
@@ -31,7 +31,32 @@ const sceneSlideStart = wiggleIntroStart + wiggleIntroDuration
 const introDuration = sceneSlideStart + sceneSlideDuration
 const backgroundStartOffset = 1.5
 const wiggleStartOffset = 0.7
+const monsieurCacaSound = new Audio(new URL("./audio/monsieurcaca.mp4", import.meta.url).href)
+monsieurCacaSound.preload = "auto"
+monsieurCacaSound.preservesPitch = false
+const popSound = new Audio(new URL("./audio/pop.mp4", import.meta.url).href)
+popSound.preload = "auto"
+let animationStarted = false
 let introTime = 0
+let monsieurCacaStopped = false
+
+window.addEventListener("click", () => {
+	if (animationStarted) return
+	animationStarted = true
+	monsieurCacaSound.playbackRate = 0.6
+	monsieurCacaSound.volume = 0.2
+	monsieurCacaSound.play().catch((error) => {
+		console.error("Failed to play monsieur caca sound", error)
+	})
+})
+
+function playPopSound() {
+	popSound.pause()
+	popSound.currentTime = 0
+	popSound.play().catch((error) => {
+		console.error("Failed to play pop sound", error)
+	})
+}
 
 run(update)
 
@@ -57,12 +82,38 @@ const fourthOverlayAnimationDuration = 1.2
 let fourthOverlayAnimationTime = 0
 let fourthOverlayDelayTime = 0
 
+window.addEventListener("mousedown", (event) => {
+	const x = event.clientX * pixelRatio
+	const y = event.clientY * pixelRatio
+	const overlayCanPop =
+		animationStarted &&
+		introTime >= introDuration &&
+		(
+			(showOverlay &&
+				overlayAnimationTime >= overlayAnimationDuration &&
+				x >= 200 && x <= 600 &&
+				y >= 300 && y <= 700) ||
+			(showThirdOverlay &&
+				thirdOverlayAnimationTime >= thirdOverlayAnimationDuration &&
+				x >= 2300 && x <= 2700 &&
+				y >= 700 && y <= 1100) ||
+			(showFourthOverlay &&
+				fourthOverlayAnimationTime >= fourthOverlayAnimationDuration &&
+				x >= 200 && x <= 800 &&
+				y >= 900 && y <= 1300)
+		)
+
+	if (overlayCanPop) playPopSound()
+})
+
 function update(dt) {
 	ctx.clearRect(0, 0, canvas.width, canvas.height)
 
-	introTime = Math.min(introTime + dt, introDuration)
-	backgroundShakeTime += dt
-	backgroundCycleTime += dt
+	if (animationStarted) {
+		introTime = Math.min(introTime + dt, introDuration)
+		backgroundShakeTime += dt
+		backgroundCycleTime += dt
+	}
 
 	const shakeAmount = 2
 	const shakeX = Math.sin(backgroundShakeTime * 28) * shakeAmount
@@ -107,6 +158,18 @@ function update(dt) {
 	const backgroundOffsetX = canvas.width * backgroundStartOffset * slideOffset
 	const wiggleOffsetX = backgroundOffsetX
 	const finalSceneActive = !showOverlay && !showThirdOverlay && !showFourthOverlay
+	if (
+		finalSceneActive &&
+		finalBackground.complete &&
+		finalBackground.naturalWidth > 0 &&
+		!monsieurCacaStopped
+	) {
+		monsieurCacaSound.pause()
+		monsieurCacaSound.currentTime = 0
+		monsieurCacaStopped = true
+	}
+	monsieurCacaSound.playbackRate = 0.6 + slideProgress * 0.4
+	monsieurCacaSound.volume = 0.2 + slideProgress * 0.8
 
 	if (finalSceneActive) {
 		if (secondOverlayAnimationTime < secondOverlayAnimationDuration) {
@@ -152,7 +215,7 @@ function update(dt) {
 		}
 	}
 
-	if (introComplete && input.hasStarted()) {
+	if (introComplete && animationStarted) {
 		overlayAnimationTime = Math.min(overlayAnimationTime + dt, overlayAnimationDuration)
 		const progress = overlayAnimationTime / overlayAnimationDuration
 		const c1 = 1.2

@@ -15,6 +15,8 @@ perso3.src = new URL("./svg/finalgobelin3.svg", import.meta.url).href
 
 const overlay = new Image()
 overlay.src = new URL("./svg/cage.svg", import.meta.url).href
+const prisonSound = new Audio(new URL("./audio/prison.mp4", import.meta.url).href)
+prisonSound.preload = "auto"
 
 const arrivals = [
   { image: perso3, direction: "bottom" },
@@ -47,6 +49,15 @@ let downMousePosY = 0
 let downCageY = 0
 let cageDragging = false
 let cagePulledDown = false
+
+window.addEventListener("mousedown", () => {
+  if (!cageRevealed || endingStarted) return
+  prisonSound.pause()
+  prisonSound.currentTime = 0
+  prisonSound.play().catch((error) => {
+    console.error("Failed to play prison sound", error)
+  })
+})
 
 run(update)
 

@@ -17,6 +17,32 @@ const divertissement = new Image()
 divertissement.src = new URL("./svg/cinemagoofy.svg", import.meta.url).href
 const divertissement2 = new Image()
 divertissement2.src = new URL("./svg/macronexplosion.svg", import.meta.url).href
+const cinemaGoofySound = new Audio(new URL("./audio/sonscinemagoofy.mp4", import.meta.url).href)
+cinemaGoofySound.preload = "auto"
+const interactionSound = new Audio(new URL("./audio/interactionsound.mp4", import.meta.url).href)
+interactionSound.preload = "auto"
+const interactionAudioContext = new AudioContext()
+const interactionGain = interactionAudioContext.createGain()
+interactionGain.gain.value = 1.2
+interactionAudioContext
+  .createMediaElementSource(interactionSound)
+  .connect(interactionGain)
+  .connect(interactionAudioContext.destination)
+window.addEventListener("click", () => {
+  if (interactionAudioContext.state === "suspended") {
+    interactionAudioContext.resume().catch((error) => {
+      console.error("Failed to resume interaction audio", error)
+    })
+  }
+})
+let introStarted = false
+window.addEventListener("click", () => {
+  if (introStarted) return
+  introStarted = true
+  cinemaGoofySound.play().catch((error) => {
+    console.error("Failed to play cinema goofy sound", error)
+  })
+})
 
 const initialCharacterY = canvas.height - 8000;
 const targetY = initialCharacterY + 7700;
@@ -50,7 +76,7 @@ let posY = new Spring({
 
 
 function update(dt) {
-  if (input.hasStarted()) {
+  if (introStarted) {
     introTime = Math.min(introTime + dt, introDuration);
   }
   if (introTime >= explosionStart) {
@@ -76,6 +102,12 @@ function update(dt) {
       if (input.isDown()) {
         downMousePosY = input.getY()
         downPosY = posY.position
+        interactionSound.pause()
+        interactionSound.currentTime = 0
+        interactionSound.playbackRate = 0.95 + Math.random() * 0.1
+        interactionSound.play().catch((error) => {
+          console.error("Failed to play interaction sound", error)
+        })
       }
 
       if (input.isPressed()) {
@@ -128,15 +160,17 @@ function update(dt) {
   }
 
   if (fadeToWhite) {
-    ctx.save()
-    ctx.globalAlpha = Math.max(0, Math.min(
+    const fadeProgress = Math.max(0, Math.min(
       (whiteFadeTime - whiteFadeDelay) / whiteFadeDuration,
       1
     ))
+    cinemaGoofySound.volume = 1 - fadeProgress
+    ctx.save()
+    ctx.globalAlpha = fadeProgress
     ctx.fillStyle = "white"
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.restore()
-    finish()
+    if (fadeProgress >= 1) finish()
   }
 
 }

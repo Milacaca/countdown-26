@@ -21,8 +21,35 @@ portedroite.src = new URL("./svg/portedroite.svg", import.meta.url).href
 const portegauche = new Image()
 portegauche.src = new URL("./svg/portegauche.svg", import.meta.url).href
 const metroOverlay4 = new Image()
+const metroStopSound = new Audio(new URL(
+  "./audio/Metro Stops Sound Effect  Free Sound Clips  City Sounds.mp4",
+  import.meta.url
+).href)
+metroStopSound.preload = "auto"
+const metroPartSound = new Audio(new URL("./audio/metropart.mp4", import.meta.url).href)
+metroPartSound.preload = "auto"
+const interactionSound = new Audio(new URL("./audio/interactionsound.mp4", import.meta.url).href)
+interactionSound.preload = "auto"
+const metroAmbianceSound = new Audio(new URL("./audio/metroambiance.mp4", import.meta.url).href)
+metroAmbianceSound.preload = "auto"
+metroAmbianceSound.loop = true
+let metroPartStarted = false
+let animationStarted = false
+window.addEventListener("click", () => {
+  if (animationStarted) return
+  animationStarted = true
+  metroStopSound.play().catch((error) => {
+    console.error("Failed to play metro stop sound", error)
+  })
+  metroAmbianceSound.play().catch((error) => {
+    console.error("Failed to play metro ambiance sound", error)
+  })
+})
 
-const METRO_STOP_POSITION = 2.78
+const DESIGN_WIDTH = 1920
+const DESIGN_HEIGHT = 1080
+const SCENE_ZOOM = 0.95
+const METRO_STOP_POSITION = 2.99
 const ENDING_WAIT_DURATION = 3
 let endingWaitTime = 0
 let entranceComplete = false
@@ -39,11 +66,11 @@ const metroExitSpring = new Spring({
 })
 
 let showSecondOverlay = false
-const targetX = canvas.width * 0.7
+const targetX = DESIGN_WIDTH * 0.7
 const targetTolerance = 800
 
 
-let currentTarget = canvas.width / 4.5;
+let currentTarget = DESIGN_WIDTH / 4.5;
 let downMousePosX = 0;
 let downPosX = 0;
 
@@ -56,17 +83,30 @@ let posX = new Spring({
 
 
 function update(dt) {
+  const sceneScale = Math.max(canvas.width / DESIGN_WIDTH, canvas.height / DESIGN_HEIGHT) * SCENE_ZOOM
+  const sceneOffsetX = (canvas.width - DESIGN_WIDTH * sceneScale) / 2
+  const sceneOffsetY = (canvas.height - DESIGN_HEIGHT * sceneScale) / 2
+  const pointerX = (input.getX() - sceneOffsetX) / sceneScale
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.fillStyle = "white"
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.setTransform(sceneScale, 0, 0, sceneScale, sceneOffsetX, sceneOffsetY)
+
+  const metroHeight = DESIGN_HEIGHT
+  const getMetroWidth = () =>
+    metroOverlay.naturalWidth * (metroHeight / metroOverlay.naturalHeight)
+
   if (!entranceComplete) {
     ctx.fillStyle = "white"
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.fillRect(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT)
 
-    if (!input.hasStarted()) return
+    if (!animationStarted) return
 
     if (metroOverlay.complete && metroOverlay.naturalWidth > 0) {
-      const metroHeight = canvas.height
-      const metroWidth = metroOverlay.naturalWidth * (metroHeight / metroOverlay.naturalHeight)
-      const startX = -metroWidth - canvas.width
-      const stopX = canvas.width * METRO_STOP_POSITION - metroWidth
+      const metroWidth = getMetroWidth()
+      const startX = -metroWidth - DESIGN_WIDTH
+      const stopX = DESIGN_WIDTH * METRO_STOP_POSITION - metroWidth
       if (!metroEntranceSpring) {
         metroEntranceSpring = new Spring({
           position: startX,
@@ -77,7 +117,7 @@ function update(dt) {
       }
       metroEntranceSpring.target = stopX
       metroEntranceSpring.step(dt)
-      const settleTolerance = canvas.width * 0.005
+      const settleTolerance = DESIGN_WIDTH * 0.005
       if (
         Math.abs(stopX - metroEntranceSpring.position) < settleTolerance &&
         Math.abs(metroEntranceSpring.velocity) < settleTolerance
@@ -90,10 +130,10 @@ function update(dt) {
 
       const doorsX = metroX - stopX
       if (portegauche.complete && portegauche.naturalWidth > 0) {
-        ctx.drawImage(portegauche, doorsX, 0, canvas.width, canvas.height)
+        ctx.drawImage(portegauche, doorsX, 0, DESIGN_WIDTH, DESIGN_HEIGHT)
       }
       if (portedroite.complete && portedroite.naturalWidth > 0) {
-        ctx.drawImage(portedroite, doorsX, 0, canvas.width, canvas.height)
+        ctx.drawImage(portedroite, doorsX, 0, DESIGN_WIDTH, DESIGN_HEIGHT)
       }
       ctx.drawImage(metroOverlay, metroX, 0, metroWidth, metroHeight)
     }
@@ -108,11 +148,11 @@ function update(dt) {
   if (entranceComplete) {
     doorSpring.target = showSecondOverlay && endingWaitTime >= ENDING_WAIT_DURATION
       ? 0
-      : canvas.width * 0.5
+      : DESIGN_WIDTH * 0.5
     doorSpring.step(dt)
   }
 
-  const settleTolerance = canvas.width * 0.005
+  const settleTolerance = DESIGN_WIDTH * 0.005
   const doorsAreClosed =
     Math.abs(doorSpring.position) < settleTolerance &&
     Math.abs(doorSpring.velocity) < settleTolerance
@@ -124,11 +164,10 @@ function update(dt) {
     !metroExitStarted
   ) {
     metroExitStarted = true
-    const metroHeight = canvas.height
-    const metroWidth = metroOverlay.naturalWidth * (metroHeight / metroOverlay.naturalHeight)
-    metroExitSpring.position = canvas.width * METRO_STOP_POSITION - metroWidth
+    const metroWidth = getMetroWidth()
+    metroExitSpring.position = DESIGN_WIDTH * METRO_STOP_POSITION - metroWidth
     metroExitSpring.velocity = 0
-    metroExitSpring.target = canvas.width + metroWidth
+    metroExitSpring.target = DESIGN_WIDTH + metroWidth
   }
 
   if (metroExitStarted && !metroExitComplete) {
@@ -146,18 +185,17 @@ function update(dt) {
 
   if (metroExitStarted || metroExitComplete) {
     ctx.fillStyle = "white"
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.fillRect(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT)
 
     if (!metroExitComplete && metroOverlay.complete && metroOverlay.naturalWidth > 0) {
-      const metroHeight = canvas.height
-      const metroWidth = metroOverlay.naturalWidth * (metroHeight / metroOverlay.naturalHeight)
-      const stopX = canvas.width * METRO_STOP_POSITION - metroWidth
+      const metroWidth = getMetroWidth()
+      const stopX = DESIGN_WIDTH * METRO_STOP_POSITION - metroWidth
       const doorsX = metroExitSpring.position - stopX
       if (portegauche.complete && portegauche.naturalWidth > 0) {
-        ctx.drawImage(portegauche, doorsX, 0, canvas.width, canvas.height)
+        ctx.drawImage(portegauche, doorsX, 0, DESIGN_WIDTH, DESIGN_HEIGHT)
       }
       if (portedroite.complete && portedroite.naturalWidth > 0) {
-        ctx.drawImage(portedroite, doorsX, 0, canvas.width, canvas.height)
+        ctx.drawImage(portedroite, doorsX, 0, DESIGN_WIDTH, DESIGN_HEIGHT)
       }
       ctx.drawImage(metroOverlay, metroExitSpring.position, 0, metroWidth, metroHeight)
     }
@@ -167,43 +205,49 @@ function update(dt) {
 
   if (!showSecondOverlay) {
     if (input.isDown()) {
-      downMousePosX = input.getX()
+      downMousePosX = pointerX
       downPosX = posX.position
+      interactionSound.pause()
+      interactionSound.currentTime = 0
+      interactionSound.playbackRate = 0.95 + Math.random() * 0.1
+      interactionSound.play().catch((error) => {
+        console.error("Failed to play interaction sound", error)
+      })
     }
 
     if (input.isPressed()) {
-      currentTarget = input.getX() - downMousePosX + downPosX
+      currentTarget = pointerX - downMousePosX + downPosX
     }
 
-    currentTarget = math.clamp(currentTarget, 0, canvas.width)
+    currentTarget = math.clamp(currentTarget, 0, DESIGN_WIDTH)
     posX.target = currentTarget
     posX.step(dt)
   }
 
-  const leftX = canvas.width * 0.46
-  const rightX = canvas.width * 0.54
-  const topY = canvas.height / 2.6
-  const bottomY = topY + 470
+  const leftX = DESIGN_WIDTH * 0.46
+  const rightX = DESIGN_WIDTH * 0.54
+  const topY = DESIGN_HEIGHT / 2.6
+  const bottomY = topY + 325
 
 
   if (background.complete && background.naturalWidth > 0) {
-    ctx.drawImage(background, 0, 0, canvas.width, canvas.height)
+    ctx.drawImage(background, 0, 0, DESIGN_WIDTH, DESIGN_HEIGHT)
   }
 
   ctx.beginPath();
   ctx.moveTo(rightX, topY)
-  ctx.lineTo(canvas.width - posX.position, topY)
+  ctx.lineTo(DESIGN_WIDTH - posX.position, topY)
   ctx.lineTo(rightX, bottomY)
   ctx.strokeStyle = "black"
-  ctx.lineWidth = 35
+  ctx.lineWidth = 31
   ctx.stroke()
 
   ctx.beginPath();
   ctx.moveTo(rightX, topY)
-  ctx.lineTo(canvas.width - posX.position, topY)
+  ctx.lineTo(DESIGN_WIDTH - posX.position, topY)
   ctx.lineTo(rightX, bottomY)
   ctx.strokeStyle = "white"
-  ctx.lineWidth = 20
+  ctx.lineWidth = 16
   ctx.stroke()
 
   ctx.beginPath();
@@ -211,7 +255,7 @@ function update(dt) {
   ctx.lineTo(posX.position, topY)
   ctx.lineTo(leftX, bottomY)
   ctx.strokeStyle = "black"
-  ctx.lineWidth = 35
+  ctx.lineWidth = 31
   ctx.stroke()
 
   ctx.beginPath();
@@ -219,7 +263,7 @@ function update(dt) {
   ctx.lineTo(posX.position, topY)
   ctx.lineTo(leftX, bottomY)
   ctx.strokeStyle = "white"
-  ctx.lineWidth = 20
+  ctx.lineWidth = 16
   ctx.stroke()
   ctx.closePath()
 
@@ -230,6 +274,12 @@ function update(dt) {
 
   if (!showSecondOverlay && input.isUp() && Math.abs(currentTarget - targetX) < targetTolerance) {
     showSecondOverlay = true
+    metroPartStarted = true
+    metroAmbianceSound.pause()
+    metroAmbianceSound.currentTime = 0
+    metroPartSound.play().catch((error) => {
+      console.error("Failed to play metro part sound", error)
+    })
     console.log("showSecondOverlay", showSecondOverlay)
   }
 
@@ -239,22 +289,21 @@ function update(dt) {
   const activeOverlay = showSecondOverlay ? secondOverlay : overlay
 
   if (activeOverlay.complete && activeOverlay.naturalWidth > 0) {
-    ctx.drawImage(activeOverlay, 0, 0, canvas.width, canvas.height)
+    ctx.drawImage(activeOverlay, 0, 0, DESIGN_WIDTH, DESIGN_HEIGHT)
   }
 
   const doorOffset = doorSpring.position
 
   if (portegauche.complete && portegauche.naturalWidth > 0) {
-    ctx.drawImage(portegauche, -doorOffset, 0, canvas.width, canvas.height)
+    ctx.drawImage(portegauche, -doorOffset, 0, DESIGN_WIDTH, DESIGN_HEIGHT)
   }
   if (portedroite.complete && portedroite.naturalWidth > 0) {
-    ctx.drawImage(portedroite, doorOffset, 0, canvas.width, canvas.height)
+    ctx.drawImage(portedroite, doorOffset, 0, DESIGN_WIDTH, DESIGN_HEIGHT)
   }
 
   if (metroOverlay.complete && metroOverlay.naturalWidth > 0) {
-    const metroHeight = canvas.height
-    const metroWidth = metroOverlay.naturalWidth * (metroHeight / metroOverlay.naturalHeight)
-    const stopX = canvas.width * METRO_STOP_POSITION - metroWidth
+    const metroWidth = getMetroWidth()
+    const stopX = DESIGN_WIDTH * METRO_STOP_POSITION - metroWidth
     ctx.drawImage(metroOverlay, stopX, 0, metroWidth, metroHeight)
   }
 
