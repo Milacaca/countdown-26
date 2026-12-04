@@ -28,6 +28,9 @@ const metroStopSound = new Audio(new URL(
 metroStopSound.preload = "auto"
 const metroPartSound = new Audio(new URL("./audio/metropart.mp4", import.meta.url).href)
 metroPartSound.preload = "auto"
+const mmmhSound = new Audio(new URL("./audio/mmmh.mp4", import.meta.url).href)
+mmmhSound.preload = "auto"
+mmmhSound.volume = 0.5
 const interactionSound = new Audio(new URL("./audio/interactionsound.mp4", import.meta.url).href)
 interactionSound.preload = "auto"
 const metroAmbianceSound = new Audio(new URL("./audio/metroambiance.mp4", import.meta.url).href)
@@ -35,17 +38,28 @@ metroAmbianceSound.preload = "auto"
 metroAmbianceSound.loop = true
 let metroPartStarted = false
 let animationStarted = false
+let metroStopSoundStarted = false
 // The sketch starts by itself when the sequence activates it (no click needed).
 // A click is only a fallback to start the sound if the browser blocked autoplay.
+function playMetroStopSound() {
+  if (metroStopSoundStarted) return
+  metroStopSound.play().then(() => {
+    metroStopSoundStarted = true
+  }).catch((error) => {
+    console.error("Failed to play metro arrival sound", error)
+  })
+}
+
 function startAnimation() {
   if (animationStarted) return
   animationStarted = true
-  metroStopSound.play().catch(() => {})
-  metroAmbianceSound.play().catch(() => {})
+  playMetroStopSound()
+  metroAmbianceSound.play().catch(() => { })
 }
 window.addEventListener("click", () => {
   startAnimation()
-  if (!showSecondOverlay && metroAmbianceSound.paused) metroAmbianceSound.play().catch(() => {})
+  playMetroStopSound()
+  if (!showSecondOverlay && metroAmbianceSound.paused) metroAmbianceSound.play().catch(() => { })
 })
 
 const DESIGN_WIDTH = 1920
@@ -63,7 +77,7 @@ const doorSpring = new Spring({
   halfLife: 0.15
 })
 const metroExitSpring = new Spring({
-  frequency: 0.6,
+  frequency: 0.4,
   halfLife: 0.2
 })
 
@@ -118,7 +132,7 @@ function update(dt) {
         metroEntranceSpring = new Spring({
           position: startX,
           target: stopX,
-          frequency: 1,
+          frequency: 0.5,
           halfLife: 0.15
         })
       }
@@ -285,6 +299,9 @@ function update(dt) {
     metroPartStarted = true
     metroAmbianceSound.pause()
     metroAmbianceSound.currentTime = 0
+    mmmhSound.play().catch((error) => {
+      console.error("Failed to play mmmh sound", error)
+    })
     metroPartSound.play().catch((error) => {
       console.error("Failed to play metro part sound", error)
     })
